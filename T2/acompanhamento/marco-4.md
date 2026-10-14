@@ -1,243 +1,267 @@
 # Marco 4 — Implementação final e conclusão
 
 **Problema:** UVA 796 — Critical Links
+**Integrantes:** Pedro Pinheiro Barros Leal e Emmanuel Rosendo Parente Dias
+**Linguagem:** Java 8
 
-**Integrantes:**
+> Este documento registra a implementação final e sua evolução. Caso o professor tenha fornecido um roteiro escrito específico para o Marco 4, ele deve ser conferido separadamente.
 
-- Pedro Pinheiro Barros Leal
-- Emmanuel Rosendo Parente Dias
+## 1. Problema e solução consolidada
 
-> **Atenção:** o enunciado oficial do Marco 4 ainda precisa ser conferido. Este documento segue os itens já registrados para este marco (explicar as classes e os trechos implementados, as adaptações em relação às referências, os testes e a conclusão) e deve ser revisado quando o enunciado for confirmado.
+O problema pede as **pontes** (*critical links*) de uma rede: arestas que, quando removidas, aumentam o número de **componentes conexas**. O grafo é modelado como não direcionado, não ponderado e com vértices de `0` a `n - 1`. A entrada pode conter vários casos até EOF.
 
-## Solução consolidada
+A solução final está em [`../src/Main.java`](../src/Main.java). O arquivo tem **três classes**: `Main`, `Graph` e `CC`. A cada aresta, executamos uma nova contagem de componentes com uma DFS que **ignora temporariamente essa aresta nos dois sentidos**. Se a quantidade de componentes aumentar, a aresta é uma ponte.
 
-A solução está em [src/Main.java](../src/Main.java), em Java 8, em um único arquivo e sem dependências externas. Ela lê as redes do UVA 796 até EOF e, para cada rede, **ignora temporariamente cada aresta e reconta as componentes conexas com DFS**. Uma aresta é ponte quando a contagem aumenta. Uma rede com n=0 gera `0 critical links` e não encerra a leitura.
+A definição utilizada é:
 
-O grafo dos Marcos 1–3 permanece inalterado: 0–1–3 com o triângulo 3–2–4–3. O programa encontra (0,1) e (1,3), conforme os rastreamentos manuais do [Marco 3](marco-3.md).
+**Uma aresta `e` é ponte se, e somente se, `ω(G − e) > ω(G)`**, em que `ω(G)` é a quantidade de componentes conexas.
 
-Essa estratégia substituiu a DFS com `disc`/`low` planejada inicialmente no Marco 3, por sugestão do professor. Uma versão com `disc`/`low` e pilha explícita chegou a ser implementada (commit `04f7a3e`) e está preservada no histórico do Git, mas não é a versão final.
+## 2. Exemplo do grupo
 
-## Códigos implementados
+```text
+      0
+      |
+      1
+      |
+      3
+     / \
+    2---4
+```
 
-Toda a solução está no arquivo `Main.java`, na classe `Main`.
+- **Vértices:** `{0, 1, 2, 3, 4}`.
+- **Arestas:** `(0,1)`, `(1,3)`, `(2,3)`, `(3,4)`, `(2,4)`.
+- **Antes de remover uma aresta:** 1 componente conexa.
+- **Ignorando `(0,1)`:** 2 componentes (`{0}` e `{1,2,3,4}`) → é ponte.
+- **Ignorando `(1,3)`:** 2 componentes (`{0,1}` e `{2,3,4}`) → é ponte.
+- **Ignorando `(2,3)`, `(3,4)` ou `(2,4)`:** continua 1 componente, pois há caminho alternativo no triângulo → não são pontes.
 
-| Membro | Responsabilidade no código |
+**Resultado:** `0 - 1` e `1 - 3`.
+
+## 3. Organização do código final
+
+| Classe | Responsabilidade |
 |---|---|
-| `adj` | Lista de adjacência: vetor de `ArrayList<Integer>` |
-| `marked` | Vértices já visitados na contagem atual |
-| `count` | Quantidade de componentes conexas na contagem atual |
-| `dfs(v, a, b)` | DFS recursiva a partir de `v`, ignorando a aresta `(a, b)` nos dois sentidos |
-| `contarComponentes(n, a, b)` | Reinicia `marked`, inicia uma DFS em cada vértice não marcado e retorna `count` |
-| `main` | Ler cada caso, montar o grafo e o conjunto de arestas, testar cada aresta e imprimir o resultado |
+| `Graph` | Guarda os vértices e as arestas em listas de adjacência; `addEdge(a,b)` registra as duas direções. |
+| `CC` | Percorre todos os vértices com DFS e conta componentes conexas. Possui um construtor normal e outro que ignora uma aresta. |
+| `Main` | Lê a entrada do UVA 796, cria o grafo, percorre as arestas, compara contagens e imprime as pontes em ordem. |
 
-## Trechos do código e funcionamento
+As três classes ficam no **mesmo `Main.java`** para permitir a submissão em arquivo único ao VJudge. Somente `Main` é pública.
 
-Os trechos desta seção foram extraídos de [Main.java](../src/Main.java).
+## 4. Trechos relevantes da implementação
 
-### 1. DFS ignorando uma aresta
+### 4.1 Representação por lista de adjacência (`Graph`)
 
 ```java
-static void dfs(int v, int a, int b) {
+private final int V;
+private int E;
+private final ArrayList<Integer>[] adj;
+
+public void addEdge(int v, int w) {
+    adj[v].add(w);
+    adj[w].add(v);
+    E++;
+}
+
+public Iterable<Integer> adj(int v) {
+    return adj[v];
+}
+```
+
+Cada vértice possui uma lista de vizinhos. Como o grafo é não direcionado, uma aresta `(v,w)` é inserida nas listas de `v` e de `w`.
+
+### 4.2 Contagem das componentes conexas (`CC`)
+
+```java
+public CC(Graph graph) {
+    this(graph, -1, -1);
+}
+
+public CC(Graph graph, int a, int b) {
+    marked = new boolean[graph.V()];
+    id = new int[graph.V()];
+    size = new int[graph.V()];
+    count = 0;
+
+    for (int v = 0; v < graph.V(); v++) {
+        if (!marked[v]) {
+            dfs(graph, v, a, b);
+            count++;
+        }
+    }
+}
+```
+
+- `marked[v]` registra se o vértice já foi visitado.
+- `id[v]` identifica a componente do vértice.
+- `size[count]` registra o tamanho da componente que a DFS está visitando.
+- `count` representa a quantidade de componentes identificadas.
+
+Cada vez que o laço encontra um vértice ainda não visitado, inicia uma DFS e incrementa `count`: isso significa que foi encontrada uma nova componente. Cada objeto `CC` cria seus próprios vetores, sem reutilizar marcações de contagens anteriores.
+
+### 4.3 DFS adaptada para ignorar uma aresta (`CC`)
+
+```java
+private void dfs(Graph graph, int v, int a, int b) {
     marked[v] = true;
+    id[v] = count;
+    size[count]++;
 
-    for (int w : adj[v]) {
-
-        // Ignora temporariamente a aresta (a,b)
+    for (int w : graph.adj(v)) {
         if ((v == a && w == b) ||
             (v == b && w == a)) {
             continue;
         }
 
         if (!marked[w]) {
-            dfs(w, a, b);
+            dfs(graph, w, a, b);
         }
     }
 }
 ```
 
-É a DFS de `CC`, com dois parâmetros a mais. A aresta `(a, b)` não é removida do grafo: ela é apenas pulada durante esta busca, nos dois sentidos. Nas demais buscas, ela volta a ser considerada.
+A adaptação central é a condição com `continue`: durante **essa contagem**, a DFS desconsidera a ligação `(a,b)` e também `(b,a)`. A aresta não é apagada da estrutura `Graph`; nas outras contagens, continua disponível.
 
-### 2. Contar componentes
-
-```java
-static int contarComponentes(int n, int a, int b) {
-    marked = new boolean[n];
-    count = 0;
-
-    for (int v = 0; v < n; v++) {
-        if (!marked[v]) {
-            dfs(v, a, b);
-            count++;
-        }
-    }
-
-    return count;
-}
-```
-
-É o laço do construtor de `CC`: cada DFS iniciada em um vértice ainda não marcado corresponde a uma nova componente. Como `marked` é recriado a cada chamada, cada contagem é independente.
-
-### 3. Ler a entrada e montar o conjunto de arestas
+### 4.4 Leitura e construção do grafo (`Main`)
 
 ```java
+Graph graph = new Graph(n);
+TreeSet<Long> arestas = new TreeSet<>();
+
 for (int i = 0; i < n; i++) {
     int v = sc.nextInt();
-    String grau = sc.next();
-    int k = Integer.parseInt(
-        grau.replace("(", "").replace(")", "")
+    String grauTexto = sc.next();
+    int grau = Integer.parseInt(
+        grauTexto.replace("(", "").replace(")", "")
     );
 
-    for (int j = 0; j < k; j++) {
+    for (int j = 0; j < grau; j++) {
         int w = sc.nextInt();
-        adj[v].add(w);
-
         int a = Math.min(v, w);
         int b = Math.max(v, w);
-        arestas.add(a + " " + b);
+        long chave = ((long) a << 32) | (b & 0xffffffffL);
+
+        if (arestas.add(chave)) {
+            graph.addEdge(a, b);
+        }
     }
 }
 ```
 
-O texto `(k)` tem os parênteses removidos. Cada vizinho é adicionado apenas à lista da própria linha, pois a entrada já traz a conexão nas duas extremidades. Cada aresta é normalizada como `"a b"` com `a < b`, e o `TreeSet` descarta a segunda ocorrência.
+A entrada usa linhas no formato `v (k) vizinho1 ... vizinhoK`. Os extremos de cada aresta são normalizados para `a ≤ b` e codificados em um `long`. O `TreeSet<Long>` elimina a duplicação típica da listagem dos dois extremos e mantém a ordem numérica das arestas; `Graph.addEdge` registra a ligação nos dois sentidos.
 
-O `TreeSet` usa um comparador que converte os dois números e compara primeiro `a` e depois `b`. Assim, as arestas são percorridas em ordem numérica crescente, e não em ordem de texto.
-
-### 4. Testar cada aresta
+### 4.5 Teste de pontes (`Main`)
 
 ```java
-int original = contarComponentes(n, -1, -1);
+CC original = new CC(graph);
+int componentesOriginais = original.count();
 ArrayList<String> pontes = new ArrayList<>();
 
-for (String aresta : arestas) {
-    String[] p = aresta.split(" ");
-    int a = Integer.parseInt(p[0]);
-    int b = Integer.parseInt(p[1]);
+for (long chave : arestas) {
+    int a = (int) (chave >>> 32);
+    int b = (int) chave;
 
-    int depois = contarComponentes(n, a, b);
-
-    if (depois > original) {
+    CC teste = new CC(graph, a, b);
+    if (teste.count() > componentesOriginais) {
         pontes.add(a + " - " + b);
     }
 }
 ```
 
-A primeira contagem usa `-1, -1`, valores que não correspondem a nenhum vértice; por isso nenhuma aresta é ignorada. Em seguida, cada aresta é testada pela definição ω(G − e) > ω(G). Como o conjunto já está ordenado e cada par tem `a < b`, as pontes entram em `pontes` na ordem exigida pela saída.
+Primeiro, `new CC(graph)` conta as componentes do grafo sem excluir nenhuma ligação. Depois, `new CC(graph, a, b)` faz uma contagem independente ignorando apenas a aresta testada. **Se a contagem crescer, a aresta é ponte**. O conjunto ordenado garante a apresentação das pontes em ordem crescente.
 
-### 5. Imprimir o resultado
+### 4.6 Formato de saída
 
 ```java
 System.out.println(pontes.size() + " critical links");
-
 for (String ponte : pontes) {
     System.out.println(ponte);
 }
-
 System.out.println();
 ```
 
-A última linha imprime a linha em branco exigida ao final de cada caso.
+Cada caso imprime a quantidade de pontes, uma linha por ponte e uma linha em branco ao final, conforme o UVA 796.
 
-## Reutilização e alterações em relação às referências
+## 5. Referências, reaproveitamento e evolução
 
-Não houve importação da biblioteca algs4 nem cópia integral de suas classes. A estratégia se baseia principalmente na lógica de DFS e contagem de componentes da classe `CC.java`, disponibilizada pelo professor Ricardo Carubbi (material A4_Conectividade).
+A implementação foi **adaptada a partir da lógica da classe `CC.java` do algs4**, apresentada no material A4_Conectividade do professor Ricardo Carubbi, e da representação por adjacência vista na disciplina. Não há dependência externa de `algs4` na submissão.
 
-| Referência da disciplina | Elementos aproveitados | Implementação final e justificativa |
+| Referência | O que foi mantido | O que mudou |
 |---|---|---|
-| CC, A4 | `marked[]`, DFS recursiva, laço sobre todos os vértices e contador `count` | `dfs` e `contarComponentes` mantêm essa lógica. A DFS recebe `a` e `b` para ignorar a aresta testada. Não são mantidos `id[]` e `size[]`, pois basta a quantidade de componentes. |
-| Graph | Grafo não direcionado e listas de adjacência | Substituído por um vetor de `ArrayList<Integer>`, preenchido diretamente a partir das linhas da entrada. |
-| DepthFirstPaths, A3 | Exploração em profundidade e marcação de visitados | A busca usada é a mesma DFS recursiva com `marked[]`. O registro de pais (`edgeTo`) não é necessário. |
-| Sem classe equivalente | Leitura e formatação próprias do UVA | `main` interpreta `u (k) ...`, normaliza e ordena as arestas com `TreeSet` e formata a saída. |
+| `CC.java` | `marked[]`, `id[]`, `size[]`, `count`, DFS recursiva e laço que percorre todos os vértices | Construtor adicional `CC(Graph,int,int)` e condição na DFS para ignorar uma aresta; o construtor `CC(Graph)` continua disponível. |
+| `Graph.java` | Conceito de grafo não direcionado, contagem de vértices/arestas e lista de adjacência | Foi criada uma versão mínima da classe `Graph` no próprio `Main.java`. |
+| DFS / `DepthFirstPaths` | Visita de vizinhos e marcação de visitados | Não são necessários `edgeTo` ou caminhos; o objetivo é contar componentes. |
+| UVA 796 | — | Leitura de `v (k) ...`, normalização das arestas, repetição das contagens e saída ordenada. |
 
-`Scanner`, `ArrayList`, `TreeSet`, `Integer.parseInt`, `Integer.compare` e `Math.min`/`Math.max` são recursos da biblioteca padrão do Java. Nenhum deles calcula pontes ou resolve automaticamente o problema: a busca e o critério de ponte estão explícitos no código.
+**Histórico da estratégia:** no Marco 3 o grupo estudou a abordagem com `disc[]` e `low[]`, que detecta pontes em DFS. Uma implementação anterior dessa ideia ficou no histórico do Git. Após a orientação do professor, a solução passou a testar cada aresta e a recontar componentes. A versão intermediária concentrava a DFS na classe `Main`; a versão **final** reorganizou o código em `Main`, `Graph` e `CC`, tornando explícita a adaptação da classe estudada.
 
-## Execução e validação
+## 6. Complexidade da solução final
 
-Na pasta `T2`, com um JDK instalado:
+Se `V` é o número de vértices e `E` o número de arestas distintas:
 
-```text
-javac -encoding UTF-8 -d build src/Main.java
-```
+| Operação | Custo |
+|---|---|
+| Construir a lista de adjacência e inserir arestas no `TreeSet` | `O(V + E log(E+1))` tempo |
+| Uma contagem de componentes por DFS (`CC`) | `O(V + E)` tempo |
+| Contagem original + uma contagem para cada aresta | `O((E+1)(V+E))` tempo |
+| **Tempo total** | **`O(V + E log(E+1) + (E+1)(V+E))`**; para `E ≥ 1`, **`O(E(V+E))`** |
+| Grafo, conjunto de arestas, pontes, vetores de `CC` e pilha da DFS | **`O(V+E)` espaço** |
 
-Em bash ou cmd:
+**Justificativa:** uma DFS percorre no máximo todos os vértices e arestas, custando `O(V+E)`. Como fazemos **uma DFS inicial e mais `E` contagens** (uma para cada aresta), o custo predominante é `O((E+1)(V+E))`. O espaço é linear, pois mantemos listas de adjacência, um conjunto de arestas, resultados e os vetores da DFS.
 
-```text
-java -cp build Main < dados/entrada.txt
-```
+A alternativa com `disc[]`/`low[]` pode ter custo menor, mas a estratégia escolhida corresponde diretamente à definição de ponte e à classe `CC` estudada.
 
-Em PowerShell:
+## 7. Testes, evidências e resultado
+
+A versão com as três classes compilou e executou com Java 8 no PowerShell. Na validação manual final, **os seis casos de [`../dados/entrada.txt`](../dados/entrada.txt) produziram exatamente o texto de [`../dados/saida-esperada.txt`](../dados/saida-esperada.txt)**.
+
+Outras baterias de testes (11 casos, grafos exaustivos e aleatórios) constavam da documentação da **implementação anterior**. Não devem ser atribuídas à versão final até que sejam executadas novamente; o script [`../testes/validar.py`](../testes/validar.py) permanece no repositório para isso.
+
+| Item | Resultado final |
+|---|---|
+| Plataforma | VJudge — UVA 796: Critical Links |
+| Veredito | **Accepted** |
+| Submissão | **#73379790** |
+| RunID remoto | **31339506** |
+| Linguagem | **Java 1.8** |
+| Tempo | **620 ms** |
+| Data | **14/10/2026** |
+
+- **Print do Accepted:** [`../evidencias/verificacao_UVA.png`](../evidencias/verificacao_UVA.png).
+- **Apresentação:** [`../apresentacao/T2_Critical_Links_UNIFOR.pdf`](../apresentacao/T2_Critical_Links_UNIFOR.pdf).
+
+### Limites e hipóteses
+
+- **Grafo simples:** pares de vértices repetidos são deduplicados; a implementação não distingue arestas paralelas independentes.
+- **DFS recursiva:** profundidade excessiva pode causar `StackOverflowError` em determinadas entradas e configurações da JVM.
+- Casos com vértices isolados ou grafos inicialmente desconexos são abrangidos pelo laço externo de `CC`.
+
+## 8. Execução no PowerShell
+
+Dentro da pasta `T2`, com o Java 8 disponível no `PATH`:
 
 ```powershell
+New-Item -ItemType Directory -Force build | Out-Null
+javac -encoding UTF-8 -d build src/Main.java
 Get-Content dados/entrada.txt | java -cp build Main
 ```
 
-Para repetir os testes, com Python 3:
+No Windows, se `javac` não for reconhecido, uma instalação portátil pode ser ativada temporariamente:
 
-```text
-python testes/validar.py --java CAMINHO/java --javac CAMINHO/javac
+```powershell
+$env:JAVA_HOME = "$HOME\.jdks\temurin-8"
+$env:Path = "$env:JAVA_HOME\bin;$env:Path"
 ```
 
-Resultados com Eclipse Temurin **1.8.0_504** (detalhes em [testes/resultado-local.md](../testes/resultado-local.md)):
+Os arquivos `.class` gerados pela compilação não devem ser incluídos no commit.
 
-| Verificação | Resultado |
-|---|---|
-| Catálogo do grupo, 6 redes (`entrada.txt` × `saida-esperada.txt`) | ✅ idêntico |
-| Catálogo comentado, 11 casos (`casos-de-teste.txt`) | ✅ 11/11 |
-| Amostra oficial UVA | ✅ idêntico |
-| Entrada vazia | ✅ nenhuma saída |
-| 1.100 grafos simples exaustivos, 0 a 5 vértices | ✅ concordância com o oráculo |
-| 300 grafos aleatórios, semente 796 | ✅ concordância com o oráculo |
+## 9. Conclusão
 
-As comparações verificam o texto completo, inclusive a linha em branco de cada caso.
-
-Com `-Xlint:all`, o `javac` emite apenas os avisos `rawtypes` e `unchecked` na linha `adj = new ArrayList[n];`, comuns ao criar vetores de listas genéricas, sem efeito na execução.
-
-### Limitações conhecidas
-
-- **Arestas paralelas:** cada par é guardado uma única vez; ignorar o par remove todas as suas ocorrências. Com uma conexão `0–1` duplicada, a versão final aponta `0 - 1` como ponte. O modelo adotado nos marcos é de grafo simples.
-- **Recursão profunda:** a DFS é recursiva. Em um caminho com 100.000 vértices, a execução local gerou `StackOverflowError`.
-
-Essas limitações não impediram o Accepted no UVA 796.
-
-## Complexidade
-
-Com V vértices e E arestas:
-
-| Etapa ou estrutura | Custo |
-|---|---|
-| Leitura e montagem do conjunto de arestas (`TreeSet`) | O(E log E) tempo |
-| Uma contagem de componentes por DFS | O(V+E) tempo |
-| Contagens: original + uma por aresta | O((E+1)·(V+E)) tempo |
-| **Tempo total** | **O(E·(V+E))** |
-| Lista de adjacência | O(V+E) memória |
-| `marked[]` e pilha de recursão | O(V) memória |
-| Conjunto de arestas e lista de pontes | O(E) memória |
-| **Memória total** | **O(V+E)** |
-
-A abordagem com `disc`/`low` do Marco 3 custaria O(V+E+B log B), com B pontes. A estratégia adotada é mais custosa, mas é mais simples, reaproveita diretamente `CC` e foi suficiente para o problema.
-
-## Resultado no juiz
-
-| Item | Valor |
-|---|---|
-| Plataforma | VJudge |
-| Problema | UVA 796 — Critical Links |
-| Linguagem | Java 8 (Java 1.8.0) |
-| Veredito | **Accepted** |
-| Tempo | 990 ms |
-| RunID remoto | 31332405 |
-
-> **Pendente:** conferir na submissão do VJudge se o código enviado no RunID 31332405 é exatamente o de `src/Main.java`, e adicionar o print do resultado em `../evidencias/`.
-
-## Conclusão
-
-O problema Critical Links foi modelado como a busca de **pontes** em um grafo não direcionado, não ponderado e possivelmente desconexo.
-
-A primeira estratégia, registrada no Marco 3, foi a DFS com `disc` e `low`. Por sugestão do professor, ela foi substituída por uma estratégia baseada diretamente na definição de ponte: ignorar cada aresta e verificar, com a DFS e a contagem de componentes de `CC`, se o número de componentes conexas aumenta.
-
-A implementação final passou em todas as verificações locais com Java 8 e recebeu **Accepted** no UVA 796, com 990 ms. O grupo deverá revisar o código e conseguir explicar a DFS, a contagem de componentes e o critério ω(G − e) > ω(G).
+O grupo identificou as pontes do UVA 796 por meio da contagem de componentes conexas. A implementação final torna explícita a utilização de uma classe `Graph` e a adaptação de `CC.java`: para cada aresta, a DFS a ignora temporariamente e a quantidade de componentes é comparada com a original. O código obteve **Accepted** e foi validado também nos seis casos locais apresentados.
 
 ## Referências
 
-- Ricardo Carubbi: A2_Tipos_Representação_Computacional_, A3_BFS_DFS e A4_Conectividade.
-- [Graph](https://algs4.cs.princeton.edu/41graph/Graph.java.html), [DepthFirstPaths](https://algs4.cs.princeton.edu/41graph/DepthFirstPaths.java.html) e [CC](https://algs4.cs.princeton.edu/41graph/CC.java.html), Sedgewick e Wayne.
-- [Enunciado oficial UVA 796](https://onlinejudge.org/external/7/796.pdf).
+- Material da disciplina: A2_Tipos_Representação_Computacional_, A3_BFS_DFS e A4_Conectividade — professor Ricardo Carubbi.
+- [Graph — algs4](https://algs4.cs.princeton.edu/41graph/Graph.java.html).
+- [CC — algs4](https://algs4.cs.princeton.edu/41graph/CC.java.html).
+- [DepthFirstPaths — algs4](https://algs4.cs.princeton.edu/41graph/DepthFirstPaths.java.html).
+- [Enunciado UVA 796](https://onlinejudge.org/external/7/796.pdf).

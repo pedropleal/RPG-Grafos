@@ -1,120 +1,56 @@
 # Marco 3 — Estruturas e estratégia de DFS
 
 **Problema:** UVA 796 — Critical Links
+**Integrantes:** Pedro Pinheiro Barros Leal e Emmanuel Rosendo Parente Dias
 
-**Integrantes:**
-
-- Pedro Pinheiro Barros Leal
-- Emmanuel Rosendo Parente Dias
-
-> **Registro da evolução:** a estratégia com `disc[]` e `low[]` descrita nas primeiras seções foi a apresentada inicialmente neste marco e está preservada como registro. Por sugestão do professor, ela foi substituída na implementação final pela remoção temporária de cada aresta seguida de recontagem de componentes com DFS. A mudança está documentada na seção [Mudança de estratégia](#mudança-de-estratégia-remoção-de-arestas--dfs).
+> **Registro da evolução:** este marco preserva a estratégia inicial com `disc[]` e `low[]`. Após a orientação do professor, a implementação final passou a utilizar a classe `CC`, adaptada para ignorar uma aresta por vez e recontar as componentes conexas. O código definitivo está em [`../src/Main.java`](../src/Main.java).
 
 ## Escopo
 
-Apresentar as classes de referência e as estruturas previstas para o código, conforme a orientação registrada na conversa GRAFOS. Este marco descreve a estratégia e seu rastreamento manual; não registra uma implementação concluída.
+Apresentar as estruturas de representação e busca em profundidade, explicar o primeiro planejamento do grupo e documentar a mudança para a solução efetivamente implementada. A estratégia original com `disc[]` e `low[]` permanece registrada como etapa do desenvolvimento, **não como o algoritmo atualmente executado**.
 
 ## Classes de referência
 
-| Classe do algs4 | Papel previsto |
+| Classe de referência | Papel no estudo e no projeto |
 |---|---|
-| Graph | Representar o grafo não direcionado e acessar os vizinhos por adj(v) |
-| DepthFirstPaths | Referência para DFS recursiva, marcação de visitas e registro dos pais |
-| CC | Referência para iniciar uma DFS em cada vértice ainda não visitado, cobrindo todas as componentes |
+| `Graph` | Representação de grafo não direcionado por listas de adjacência; na versão final há uma classe `Graph` simplificada, compatível com os métodos necessários. |
+| `DepthFirstPaths` | Referência para o funcionamento da DFS e para a marcação dos vértices visitados. |
+| `CC` | Base principal da versão final: uma DFS para cada vértice ainda não marcado, contabilizando as componentes conexas. |
 
-`DepthFirstPaths` e `CC` são as referências de adaptação apresentadas nos materiais anteriores. Elas não detectam pontes diretamente. A extensão com `disc`, `low` e o critério de ponte é uma adaptação para o problema, não atribuída aos códigos do professor.
+Os materiais estudados explicam a representação de grafos, a DFS e as componentes conexas. A detecção de pontes pela remoção lógica de arestas foi uma adaptação para o UVA 796.
 
-## Estruturas previstas
+## Estratégia inicialmente planejada: `disc[]` e `low[]`
 
-| Estrutura | Finalidade |
+A primeira proposta identificava pontes durante uma DFS utilizando:
+
+| Estrutura | Finalidade planejada |
 |---|---|
-| Lista de adjacência | Armazenar os vizinhos de cada vértice |
-| marked[] | Indicar os vértices já visitados |
-| parent[] / edgeTo[] | Registrar o pai na árvore DFS; são alternativas de nome para o mesmo papel |
-| disc[] | Registrar o instante de descoberta |
-| low[] | Menor disc alcançável a partir da subárvore por arestas da árvore seguidas de, no máximo, uma aresta de retorno |
-| Contador de tempo | Numerar as descobertas |
-| Lista de pontes | Guardar os pares de extremos das pontes |
-| Pilha de recursão | Manter as chamadas da DFS em andamento |
+| Lista de adjacência | Guardar os vizinhos de cada vértice. |
+| `marked[]` | Indicar os vértices já visitados. |
+| `parent[]` / `edgeTo[]` | Registrar o pai na árvore da DFS. |
+| `disc[]` | Registrar a ordem de descoberta do vértice. |
+| `low[]` | Menor tempo de descoberta alcançável pela subárvore por caminhos da DFS e, no máximo, uma aresta de retorno. |
+| Contador de tempo | Numerar as descobertas. |
+| Lista de pontes | Armazenar os pares identificados como pontes. |
+| Pilha da DFS | Manter as chamadas recursivas em andamento. |
 
-Esses vetores e estruturas não são classes do algs4. O contador de descoberta também não é o contador de componentes da classe CC.
+Nessa proposta, uma aresta da árvore DFS `(v,w)` seria ponte se **`low[w] > disc[v]`**. O grupo estudou essa propriedade antes de optar por outra estratégia na implementação final.
 
-## Adaptação prevista
+### Rastreamento manual da proposta inicial
 
-Ao descobrir v, inicializar disc[v] e low[v] com o tempo corrente. Depois de explorar um filho w, atualizar low[v] com low[w]. Para um vizinho já visitado que não é o pai, considerar disc[w].
+Grafo de exemplo utilizado nos marcos:
 
-A aresta da árvore (v,w) é ponte quando **low[w] > disc[v]**. A igualdade significa que há retorno para v e, portanto, não caracteriza ponte. O teste vale também para arestas que saem da raiz; não se usa aqui a regra especial de raiz para vértices de articulação.
-
-Percorrer todos os vértices e iniciar uma DFS nos ainda não marcados, como em CC. Normalizar os extremos e ordenar os pares encontrados. No modelo simples, ignora-se o vizinho pai; se a implementação vier a admitir arestas paralelas, deverá distinguir a identidade da aresta-pai.
-
-## Rastreamento manual do exemplo preservado
-
-Usar as listas do [Marco 2](marco-2.md), começando em 0 e contando descobertas a partir de 0.
-
-- Descobertas: 0, 1, 3, 2, 4.
-- Arestas da árvore: (0,1), (1,3), (3,2), (2,4).
-- Retorno de 4 para o ancestral 3: low[4] passa a 2; esse valor se propaga para 2.
-- Finalizações: 4, 2, 3, 1, 0.
-
-| Vértice | Pai | disc | low final |
-|---|---|---|---|
-| 0 | −1 (raiz) | 0 | 0 |
-| 1 | 0 | 1 | 1 |
-| 2 | 3 | 3 | 2 |
-| 3 | 1 | 2 | 2 |
-| 4 | 2 | 4 | 2 |
-
-No retorno de 4 para 2, 2>3 é falso. No retorno de 2 para 3, 2>2 é falso. No retorno de 3 para 1, 2>1 identifica (1,3); no retorno de 1 para 0, 1>0 identifica (0,1). A aresta (3,4) está fora da árvore e fecha o ciclo. As únicas pontes são (0,1) e (1,3).
-
-## Custos previstos
-
-Com V vértices, E arestas e B pontes, a DFS custa O(V+E); ordenar a saída custa O(B log B). O total previsto é O(V+E+B log B). O grafo ocupa O(V+E), os vetores e a pilha O(V), e a lista de pontes O(B). A memória total é O(V+E).
-
-## Mudança de estratégia: remoção de arestas + DFS
-
-Por sugestão do professor, a estratégia com `disc[]` e `low[]` foi substituída por uma estratégia mais simples, construída diretamente sobre a definição do Marco 1:
-
-> Uma aresta e é ponte se ω(G − e) > ω(G).
-
-Em vez de calcular `disc` e `low`, a solução final **ignora temporariamente cada aresta e reconta as componentes conexas com DFS**, usando a lógica da classe `CC`.
-
-Motivos da mudança:
-
-- reaproveita diretamente a DFS e a contagem de componentes de `CC`, já estudadas no material A4_Conectividade;
-- não exige os conceitos adicionais de tempo de descoberta, aresta de retorno e `low`;
-- a correção decorre diretamente da definição de ponte, o que facilita explicar e verificar a solução;
-- o custo maior, O(E·(V+E)), foi suficiente para o problema: a solução recebeu Accepted no UVA 796 (ver [Marco 4](marco-4.md)).
-
-### Estruturas usadas na estratégia final
-
-| Estrutura | Finalidade |
-|---|---|
-| Lista de adjacência `adj[]` | Vizinhos de cada vértice |
-| `marked[]` | Vértices já visitados na contagem atual (como em `CC`) |
-| `count` | Quantidade de componentes conexas (como em `CC`) |
-| Conjunto de arestas | Cada aresta uma única vez, em ordem crescente |
-| Lista de pontes | Arestas cuja remoção aumentou `count` |
-
-Deixam de ser necessários: `parent[]`, `disc[]`, `low[]` e o contador de tempo.
-
-### Algoritmo
-
-1. Contar as componentes do grafo original: `original = contarComponentes(n, -1, -1)`. Os valores `-1` não correspondem a nenhum vértice, então nenhuma aresta é ignorada.
-2. Para cada aresta `(a, b)` do conjunto, em ordem crescente:
-   1. contar as componentes com a DFS ignorando `(a, b)` nos dois sentidos;
-   2. se o resultado for maior que `original`, `(a, b)` é ponte.
-
-Na DFS, a aresta testada é ignorada assim:
-
-```java
-if ((v == a && w == b) ||
-    (v == b && w == a)) {
-    continue;
-}
+```text
+    0
+    |
+    1
+    |
+    3
+   / \
+  2---4
 ```
 
-### Rastreamento manual do exemplo preservado
-
-Listas de adjacência (Marco 2):
+As listas de adjacência adotadas são:
 
 ```text
 0 -> 1
@@ -124,52 +60,136 @@ Listas de adjacência (Marco 2):
 4 -> 2, 3
 ```
 
-Contagem original, a partir do vértice 0:
+Iniciando a DFS em `0` e visitando os vizinhos na ordem das listas: descobertas `0, 1, 3, 2, 4`; arestas da árvore `(0,1), (1,3), (3,2), (2,4)`; e aresta de retorno de `4` para `3`.
 
-```text
-dfs(0): marca 0
-  w = 1 -> dfs(1): marca 1
-    w = 0 já marcado
-    w = 3 -> dfs(3): marca 3
-      w = 1 já marcado
-      w = 2 -> dfs(2): marca 2
-        w = 3 já marcado
-        w = 4 -> dfs(4): marca 4
-          w = 2 já marcado
-          w = 3 já marcado
-      w = 4 já marcado
+| Vértice | Pai | `disc` | `low` final |
+|---|---:|---:|---:|
+| 0 | −1 | 0 | 0 |
+| 1 | 0 | 1 | 1 |
+| 2 | 3 | 3 | 2 |
+| 3 | 1 | 2 | 2 |
+| 4 | 2 | 4 | 2 |
+
+Pelo critério `low[w] > disc[v]`, as únicas pontes são `(0,1)` e `(1,3)`. Essa abordagem poderia realizar a DFS em `O(V+E)` e ordenar as `B` pontes em `O(B log B)`, totalizando `O(V+E+B log B)`. **Esse custo se refere à estratégia estudada, não à implementação entregue.**
+
+## Mudança de estratégia: componentes conexas com `CC`
+
+Por orientação do professor, o grupo passou a aplicar diretamente a definição de ponte:
+
+**Uma aresta `e` é ponte quando `ω(G − e) > ω(G)`, em que `ω` representa a quantidade de componentes conexas.**
+
+Em vez de calcular `disc[]` e `low[]`, a solução final conta as componentes do grafo original, ignora temporariamente cada aresta e conta novamente as componentes. Se houver aumento, a aresta testada é uma ponte.
+
+A decisão favoreceu uma explicação diretamente relacionada à classe `CC.java` estudada em aula. A desvantagem é repetir uma DFS para cada aresta.
+
+### Estruturas efetivamente utilizadas
+
+| Classe/estrutura | Função na versão final |
+|---|---|
+| `Graph` | Guarda `V`, `E` e as listas de adjacência; `addEdge(a,b)` insere os dois sentidos. |
+| `CC.marked[]` | Informa se um vértice já foi visitado na contagem atual. |
+| `CC.id[]` | Identifica a componente conexa de cada vértice. |
+| `CC.size[]` | Guarda o tamanho de cada componente. |
+| `CC.count` | Guarda quantas componentes conexas foram identificadas. |
+| `CC.dfs(graph,v,a,b)` | Percorre o grafo ignorando temporariamente a aresta `(a,b)` nos dois sentidos. |
+| `TreeSet<Long>` | Mantém cada aresta normalizada uma vez e em ordem crescente. |
+| `ArrayList<String> pontes` | Guarda as pontes encontradas para produzir a saída. |
+
+`parent[]`, `disc[]`, `low[]` e o contador de descoberta **não estão presentes** na implementação final. As três classes (`Main`, `Graph` e `CC`) ficam no mesmo arquivo `Main.java`, exigência prática da submissão em Java no VJudge.
+
+### Como `CC` conta as componentes
+
+A classe mantém a estrutura essencial do algoritmo de referência: percorre todos os vértices e inicia uma nova DFS apenas quando encontra um vértice ainda não visitado.
+
+```java
+for (int v = 0; v < graph.V(); v++) {
+    if (!marked[v]) {
+        dfs(graph, v, a, b);
+        count++;
+    }
+}
 ```
 
-Todos os vértices são marcados na primeira DFS: `original = 1`.
+A chamada `new CC(graph)` utiliza o construtor sem exclusão lógica de arestas. Já `new CC(graph, a, b)` permite testar a conectividade sem a aresta `(a,b)`.
 
-Teste de cada aresta:
+No interior da DFS, a adaptação principal é:
 
-| Aresta ignorada | DFS iniciadas e vértices marcados | Componentes | Ponte? |
-|:---:|---|:---:|:---:|
-| (0,1) | dfs(0): {0}; dfs(1): {1, 3, 2, 4} | 2 | **sim** |
-| (1,3) | dfs(0): {0, 1}; dfs(2): {2, 3, 4} | 2 | **sim** |
-| (2,3) | dfs(0): {0, 1, 3, 4, 2} | 1 | não |
-| (2,4) | dfs(0): {0, 1, 3, 2, 4} | 1 | não |
-| (3,4) | dfs(0): {0, 1, 3, 2, 4} | 1 | não |
+```java
+for (int w : graph.adj(v)) {
+    if ((v == a && w == b) ||
+        (v == b && w == a)) {
+        continue;
+    }
+    if (!marked[w]) {
+        dfs(graph, w, a, b);
+    }
+}
+```
 
-Ao ignorar (0,1), o único vizinho de 0 é descartado e a primeira DFS marca apenas {0}. O laço de `CC` inicia então uma nova DFS em 1, que alcança os demais vértices. Ao ignorar (2,3), o vértice 2 continua alcançável por 3 → 4 → 2, pois está no triângulo.
+A aresta **não é apagada fisicamente** da lista de adjacência. Ela só é ignorada naquela execução da DFS, nos dois sentidos de um grafo não direcionado.
 
-Resultado:
+### Algoritmo efetivamente implementado em `Main`
+
+```java
+CC original = new CC(graph);
+int componentesOriginais = original.count();
+
+ArrayList<String> pontes = new ArrayList<>();
+
+for (long chave : arestas) {
+    int a = (int) (chave >>> 32);
+    int b = (int) chave;
+
+    CC teste = new CC(graph, a, b);
+
+    if (teste.count() > componentesOriginais) {
+        pontes.add(a + " - " + b);
+    }
+}
+```
+
+O `TreeSet<Long>` ordena os pares de extremos. A classe `Graph` insere cada aresta uma única vez, apesar de o formato de entrada normalmente listar cada conexão a partir de suas duas extremidades.
+
+## Execução manual da estratégia final
+
+Com o grafo de cinco vértices, a contagem original encontra uma única componente: `ω(G)=1`.
+
+| Aresta ignorada | Componentes após ignorar | Quantidade | Ponte? |
+|---|---|---:|:---:|
+| `(0,1)` | `{0}` e `{1,2,3,4}` | 2 | **Sim** |
+| `(1,3)` | `{0,1}` e `{2,3,4}` | 2 | **Sim** |
+| `(2,3)` | `{0,1,2,3,4}` | 1 | Não |
+| `(2,4)` | `{0,1,2,3,4}` | 1 | Não |
+| `(3,4)` | `{0,1,2,3,4}` | 1 | Não |
+
+Ao ignorar `(0,1)`, a DFS iniciada em `0` alcança somente `{0}`; uma segunda DFS alcança `{1,2,3,4}`. Ao ignorar `(2,3)`, continua existindo o caminho alternativo `3 → 4 → 2`, então o grafo permanece conectado.
+
+Saída do exemplo:
 
 ```text
 2 critical links
 0 - 1
 1 - 3
-
 ```
 
-As pontes são as mesmas encontradas pelo rastreamento com `disc` e `low`: (0,1) e (1,3).
+As pontes coincidem com o rastreamento da estratégia inicial, mas foram obtidas por um algoritmo diferente.
 
-### Custos da estratégia final
+## Complexidade da estratégia final
 
-Cada contagem custa O(V+E), e ela é feita uma vez para o grafo original e uma vez para cada uma das E arestas. O tempo total é O(E·(V+E)); a memória continua O(V+E). A implementação, os testes e o resultado no juiz estão no [Marco 4](marco-4.md).
+Uma contagem de componentes com DFS visita no máximo `V` vértices e percorre `E` arestas, custando `O(V+E)`. O programa realiza **uma contagem inicial e outra para cada uma das `E` arestas**, totalizando `O((E+1)(V+E))`. A construção/ordenação no `TreeSet` acrescenta `O(E log E)`.
+
+Assim, o tempo pode ser descrito por **`O((E+1)(V+E) + E log E)`** e, para grafos com pelo menos uma aresta, simplificado para **`O(E(V+E))`** — a expressão utilizada na apresentação. A memória é **`O(V+E)`**, considerando grafo, vetores de `CC`, conjunto de arestas, pontes e pilha recursiva.
+
+## Validação e conclusão
+
+A versão final com `Graph` e `CC` obteve **Accepted** no VJudge para UVA 796: **Java 8, 620 ms, Remote RunID 31339506, submissão #73379790, em 14/10/2026**. Após a atualização local do arquivo, o grupo compilou o Java e verificou seis casos de teste com saídas correspondentes ao arquivo `dados/saida-esperada.txt`.
+
+O detalhamento dos testes e do código está no [Marco 4](marco-4.md); o comprovante está em [`../evidencias/verificacao_UVA.png`](../evidencias/verificacao_UVA.png).
 
 ## Referências
 
-- Ricardo Carubbi: A2_Tipos_Representação_Computacional_ (representação), A3_BFS_DFS (marked, edgeTo e DepthFirstPaths) e A4_Conectividade (componentes e CC).
-- [Graph](https://algs4.cs.princeton.edu/41graph/Graph.java.html), [DepthFirstPaths](https://algs4.cs.princeton.edu/41graph/DepthFirstPaths.java.html) e [CC](https://algs4.cs.princeton.edu/41graph/CC.java.html), de Sedgewick e Wayne.
+- Materiais da disciplina disponibilizados por Ricardo Carubbi: A2_Tipos_Representação_Computacional, A3_BFS_DFS e A4_Conectividade.
+- [Graph — algs4](https://algs4.cs.princeton.edu/41graph/Graph.java.html).
+- [DepthFirstPaths — algs4](https://algs4.cs.princeton.edu/41graph/DepthFirstPaths.java.html).
+- [CC — algs4](https://algs4.cs.princeton.edu/41graph/CC.java.html).
+- [UVA 796 — Critical Links](https://onlinejudge.org/external/7/796.pdf).

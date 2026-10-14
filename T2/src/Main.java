@@ -2,96 +2,54 @@ import java.util.*;
 
 public class Main {
 
-    static ArrayList<Integer>[] adj;
-    static boolean[] marked;
-    static int count;
-
-    // DFS baseada na classe CC.java do algs4
-    static void dfs(int v, int a, int b) {
-        marked[v] = true;
-
-        for (int w : adj[v]) {
-
-            // Ignora temporariamente a aresta (a,b)
-            if ((v == a && w == b) ||
-                (v == b && w == a)) {
-                continue;
-            }
-
-            if (!marked[w]) {
-                dfs(w, a, b);
-            }
-        }
-    }
-
-    // Conta as componentes conexas
-    static int contarComponentes(int n, int a, int b) {
-        marked = new boolean[n];
-        count = 0;
-
-        for (int v = 0; v < n; v++) {
-            if (!marked[v]) {
-                dfs(v, a, b);
-                count++;
-            }
-        }
-
-        return count;
-    }
-
     public static void main(String[] args) {
         Scanner sc = new Scanner(System.in);
 
         while (sc.hasNextInt()) {
             int n = sc.nextInt();
 
-            adj = new ArrayList[n];
-            for (int i = 0; i < n; i++) {
-                adj[i] = new ArrayList<>();
-            }
+            Graph graph = new Graph(n);
+            TreeSet<Long> arestas = new TreeSet<>();
 
-            TreeSet<String> arestas = new TreeSet<>(
-                (x, y) -> {
-                    String[] p = x.split(" ");
-                    String[] q = y.split(" ");
-                    int a = Integer.parseInt(p[0]);
-                    int b = Integer.parseInt(q[0]);
-                    if (a != b) return Integer.compare(a, b);
-                    return Integer.compare(
-                        Integer.parseInt(p[1]),
-                        Integer.parseInt(q[1])
-                    );
-                }
-            );
-
+            // Leitura do grafo no formato UVA 796
             for (int i = 0; i < n; i++) {
                 int v = sc.nextInt();
-                String grau = sc.next();
-                int k = Integer.parseInt(
-                    grau.replace("(", "").replace(")", "")
+                String grauTexto = sc.next();
+
+                int grau = Integer.parseInt(
+                    grauTexto.replace("(", "").replace(")", "")
                 );
 
-                for (int j = 0; j < k; j++) {
+                for (int j = 0; j < grau; j++) {
                     int w = sc.nextInt();
-                    adj[v].add(w);
 
                     int a = Math.min(v, w);
                     int b = Math.max(v, w);
-                    arestas.add(a + " " + b);
+
+                    long chave = ((long) a << 32)
+                               | (b & 0xffffffffL);
+
+                    if (arestas.add(chave)) {
+                        graph.addEdge(a, b);
+                    }
                 }
             }
 
-            int original = contarComponentes(n, -1, -1);
+            // Conta componentes antes de ignorar arestas
+            CC original = new CC(graph);
+            int componentesOriginais = original.count();
+
             ArrayList<String> pontes = new ArrayList<>();
 
-            for (String aresta : arestas) {
-                String[] p = aresta.split(" ");
-                int a = Integer.parseInt(p[0]);
-                int b = Integer.parseInt(p[1]);
+            // Testa cada aresta
+            for (long chave : arestas) {
+                int a = (int) (chave >>> 32);
+                int b = (int) chave;
 
-                int depois = contarComponentes(n, a, b);
+                // CC adaptado: ignora temporariamente (a,b)
+                CC teste = new CC(graph, a, b);
 
-                if (depois > original) {
+                if (teste.count() > componentesOriginais) {
                     pontes.add(a + " - " + b);
                 }
             }
@@ -106,5 +64,108 @@ public class Main {
         }
 
         sc.close();
+    }
+}
+
+// Representacao do grafo por lista de adjacencia
+class Graph {
+
+    private final int V;
+    private int E;
+    private final ArrayList<Integer>[] adj;
+
+    @SuppressWarnings("unchecked")
+    public Graph(int V) {
+        this.V = V;
+        this.E = 0;
+
+        adj = (ArrayList<Integer>[]) new ArrayList[V];
+
+        for (int v = 0; v < V; v++) {
+            adj[v] = new ArrayList<>();
+        }
+    }
+
+    public int V() {
+        return V;
+    }
+
+    public int E() {
+        return E;
+    }
+
+    public void addEdge(int v, int w) {
+        adj[v].add(w);
+        adj[w].add(v);
+        E++;
+    }
+
+    public Iterable<Integer> adj(int v) {
+        return adj[v];
+    }
+}
+
+// Classe CC adaptada do algs4
+class CC {
+
+    private boolean[] marked;
+    private int[] id;
+    private int[] size;
+    private int count;
+
+    // Construtor original: sem ignorar nenhuma aresta
+    public CC(Graph graph) {
+        this(graph, -1, -1);
+    }
+
+    // Adaptacao: recebe a aresta a ser ignorada
+    public CC(Graph graph, int a, int b) {
+        marked = new boolean[graph.V()];
+        id = new int[graph.V()];
+        size = new int[graph.V()];
+        count = 0;
+
+        for (int v = 0; v < graph.V(); v++) {
+            if (!marked[v]) {
+                dfs(graph, v, a, b);
+                count++;
+            }
+        }
+    }
+
+    // DFS original adaptada para ignorar uma aresta
+    private void dfs(Graph graph, int v, int a, int b) {
+        marked[v] = true;
+        id[v] = count;
+        size[count]++;
+
+        for (int w : graph.adj(v)) {
+
+            // Ignora a aresta nos dois sentidos
+            if ((v == a && w == b) ||
+                (v == b && w == a)) {
+                continue;
+            }
+
+            if (!marked[w]) {
+                dfs(graph, w, a, b);
+            }
+        }
+    }
+
+    public int count() {
+        return count;
+    }
+
+    public int id(int v) {
+        return id[v];
+    }
+
+    public int size(int v) {
+        return size[id[v]];
+    }
+
+    public boolean connected(int v, int w) {
+        return id[v] == id[w];
     }
 }
