@@ -2,7 +2,6 @@ import java.io.*;
 import java.util.*;
 
 public class Main {
-    // Adaptada de algs4.DirectedEdge: aresta dirigida com peso inteiro.
     static class DirectedEdge {
         final int v, w;
         final long weight;
@@ -15,8 +14,7 @@ public class Main {
         int to() { return w; }
         long weight() { return weight; }
     }
-
-    // Adaptada de algs4.EdgeWeightedDigraph: listas de adjacencia.
+    
     static class EdgeWeightedDigraph {
         final List<DirectedEdge>[] adj;
         EdgeWeightedDigraph(int n) {
@@ -28,7 +26,6 @@ public class Main {
         Iterable<DirectedEdge> adj(int v) { return adj[v]; }
     }
 
-    // Adaptada de algs4.DijkstraSP: distTo, edgeTo e relaxamento.
     static class DijkstraSP {
         final long[] distTo;
         final DirectedEdge[] edgeTo;
