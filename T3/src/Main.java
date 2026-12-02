@@ -19,7 +19,6 @@ public class Main {
     // Adaptada de algs4.EdgeWeightedDigraph: listas de adjacencia.
     static class EdgeWeightedDigraph {
         final List<DirectedEdge>[] adj;
-        @SuppressWarnings("unchecked")
         EdgeWeightedDigraph(int n) {
             adj = (List<DirectedEdge>[]) new ArrayList[n];
             for (int v = 0; v < n; v++) adj[v] = new ArrayList<>();
