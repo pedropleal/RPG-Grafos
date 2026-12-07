@@ -22,6 +22,22 @@ public class Main {
             for (int v = 0; v < n; v++) adj[v] = new ArrayList<>();
         }
         int V() { return adj.length; }
+
+        // Mostra a representacao real do grafo (numeracao 1..n).
+        // Escreve no canal de diagnostico: nao altera a saida do CSES.
+        void mostrarGrafo() {
+            System.err.println("GRAFO - LISTAS DE ADJACENCIA");
+            for (int v = 0; v < V(); v++) {
+                StringBuilder linha = new StringBuilder("Cidade " + (v + 1) + ":");
+                if (adj[v].isEmpty()) linha.append(" sem saidas");
+                for (DirectedEdge e : adj[v]) {
+                    linha.append(" -> ").append(e.to() + 1)
+                         .append(" (peso ").append(e.weight()).append(")");
+                }
+                System.err.println(linha);
+            }
+        }
+
         void addEdge(DirectedEdge e) { adj[e.from()].add(e); }
         Iterable<DirectedEdge> adj(int v) { return adj[v]; }
     }
@@ -71,6 +87,10 @@ public class Main {
             long c = Long.parseLong(st.nextToken());
             g.addEdge(new DirectedEdge(a, b, c));
         }
+        // Opcional para apresentacao: java -cp build Main --mostrar-grafo
+        if (args.length > 0 && args[0].equals("--mostrar-grafo"))
+            g.mostrarGrafo();
+
         DijkstraSP sp = new DijkstraSP(g, 0);
         StringBuilder out = new StringBuilder();
         for (int v = 0; v < n; v++) {
